@@ -310,7 +310,7 @@ AUTHENTICATED_USERS = {
 # ==============================================================================
 # SMART GATEWAY CONFIGURATION (ANTIGRAVITY PC FIRST - CLAUDE SONNET 4.6 DESIGN)
 # ==============================================================================
-PC_NGROK_URL = os.environ.get("PC_NGROK_URL", "https://overplant-green-dollop.ngrok-free.dev").strip().rstrip("/")
+PC_NGROK_URL = os.environ.get("PC_NGROK_URL", "https://mrpham-pc.taild5d1d4.ts.net").strip().rstrip("/")
 PC_STATUS_ENDPOINT = f"{PC_NGROK_URL}/api/status"
 PC_CHAT_ENDPOINT = f"{PC_NGROK_URL}/api/chat"
 PC_CHAT_START_ENDPOINT = f"{PC_NGROK_URL}/api/chat/start"
@@ -392,6 +392,14 @@ def forward_to_pc_antigravity(
         if image_filename:
             payload["image_filename"] = image_filename
     headers = {**PC_PIN_HEADERS, "Content-Type": "application/json"}
+    ceo_chat_key = os.environ.get("NGOC_HA_CEO_CHAT_PIN", "").strip()
+    if ceo_chat_key:
+        headers["X-CEO-Chat-Key"] = ceo_chat_key
+    else:
+        print("[WARN] Chưa cấu hình NGOC_HA_CEO_CHAT_PIN — các lệnh CEO qua Funnel sẽ bị chặn 401/403")
+    poll_headers = {**PC_PIN_HEADERS}
+    if ceo_chat_key:
+        poll_headers["X-CEO-Chat-Key"] = ceo_chat_key
 
     try:
         print(f"[{datetime.now()}] [GATEWAY] Đang chuyển tiếp tới Antigravity PC: {(prompt_text or image_filename or '')[:60]}...")
@@ -412,7 +420,7 @@ def forward_to_pc_antigravity(
                         last_typing = time.time()
                     time.sleep(2.5)
                     try:
-                        jc, jd = _http_json_request("GET", f"{PC_CHAT_JOB_ENDPOINT}/{job_id}", headers=PC_PIN_HEADERS, timeout=10)
+                        jc, jd = _http_json_request("GET", f"{PC_CHAT_JOB_ENDPOINT}/{job_id}", headers=poll_headers, timeout=10)
                     except Exception:
                         continue
                     if jc == 200 and isinstance(jd, dict):
@@ -2530,9 +2538,8 @@ def call_openrouter_api(prompt_text: str, context_facts: str, caller_name: str =
 
 
 
-    """Gọi OpenRouter (Google Gemini Flash / Claude) làm kênh AI siêu tốc, không lo lỗi Quota 429"""
-
-
+    """Đã ngừng sử dụng OpenRouter API theo quy chuẩn tối ưu chi phí."""
+    return ""
 
     if not OPENROUTER_API_KEY:
 
@@ -2763,7 +2770,7 @@ def process_user_query(text: str, chat_id: int = None, caller_name: str = "Sếp
     # =========================================================================
     # ƯU TIÊN SỐ 1 TUYỆT ĐỐI (CLAUDE SONNET 4.6): CHUYỂN TIẾP VỀ ANTIGRAVITY PC
     # =========================================================================
-    if check_pc_online():
+    if chat_id == ADMIN_CHAT_ID and check_pc_online():
         pc_reply = forward_to_pc_antigravity(text, chat_id=chat_id, caller_name=caller_name)
         if pc_reply:
             return pc_reply
@@ -3294,16 +3301,6 @@ def process_user_query(text: str, chat_id: int = None, caller_name: str = "Sếp
     full_facts = f"{facts_summary}\n\n{ledger_index}" if ledger_index else facts_summary
     ai_reply = call_gemini_api(text, full_facts)
 
-
-
-    if not ai_reply:
-
-
-
-        ai_reply = call_openrouter_api(text, facts_summary, caller_name=caller_name)
-
-
-
     if ai_reply:
 
 
@@ -3721,7 +3718,7 @@ def handle_telegram_message(msg: dict):
             except Exception as ex_img:
                 print(f"[{datetime.now()}] [PHOTO DOWNLOAD ERROR]: {ex_img}")
 
-        if b64_img and check_pc_online():
+        if b64_img and chat_id == ADMIN_CHAT_ID and check_pc_online():
             telegram_send_chat_action(chat_id, "typing")
             pc_reply = forward_to_pc_antigravity(
                 caption,
@@ -4247,6 +4244,8 @@ def main():
 
 
     print(f"   OneDrive Link: {'Configured 🟢' if ONEDRIVE_FILE_URL else 'Dùng bộ nhớ cục bộ'}")
+    if not os.environ.get("NGOC_HA_CEO_CHAT_PIN", "").strip():
+        print("[WARN] Chưa cấu hình NGOC_HA_CEO_CHAT_PIN — các lệnh CEO qua Funnel sẽ bị chặn 401/403")
 
 
 
