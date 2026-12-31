@@ -204,10 +204,6 @@ if not GEMINI_API_KEY:
 
 
 
-OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", base64.b64decode("c2stb3ItdjEtMWM3YWViODE4NDkxNmZhN2Y3ODFmMjhhOWQ4Mjc0NGFlZTY1ZjA4M2Y5OGI4ODJhYjY0NjA4MjNjMWQyZWRiYQ==").decode("utf-8")).strip()
-
-
-
 ONEDRIVE_FILE_URL = os.environ.get("ONEDRIVE_FILE_URL", "").strip()
 
 
@@ -2409,49 +2405,24 @@ def call_gemini_api(prompt_text: str, context_facts: str) -> str:
 
 
 
-    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"]
-
-
-
-    payload = {
-
-
-
-        "contents": [{"parts": [{"text": full_prompt}]}],
-
-
-
-        "generationConfig": {
-
-
-
-            "temperature": 0.2,
-
-
-
-            "maxOutputTokens": 2048
-
-
-
-        }
-
-
-
-    }
-
-
-
-    data_bytes = json.dumps(payload).encode("utf-8")
+    models_to_try = ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"]
 
 
 
     headers = {"Content-Type": "application/json"}
 
-
-
     for model in models_to_try:
-
-
+        gen_cfg = {
+            "temperature": 0.2,
+            "maxOutputTokens": 2048
+        }
+        if "hydrogen" in model:
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+        payload = {
+            "contents": [{"parts": [{"text": full_prompt}]}],
+            "generationConfig": gen_cfg
+        }
+        data_bytes = json.dumps(payload).encode("utf-8")
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
 
@@ -2534,181 +2505,6 @@ def call_gemini_api(prompt_text: str, context_facts: str) -> str:
 
 
 # ==============================================================================
-
-
-
-def call_openrouter_api(prompt_text: str, context_facts: str, caller_name: str = "Sếp Đạt") -> str:
-
-
-
-    """Đã ngừng sử dụng OpenRouter API theo quy chuẩn tối ưu chi phí."""
-    return ""
-
-    if not OPENROUTER_API_KEY:
-
-
-
-        return ""
-
-
-
-    now_str = datetime.now().strftime("%H:%M:%S ngày %d/%m/%Y")
-
-
-
-    system_instruction = (
-
-
-
-        "Bạn là Trợ lý Kế toán Trưởng thân thiết, chu đáo, nhiệt tình, thông minh và tận tâm của Công ty TNHH Thương mại và Dịch vụ Kiến Trúc Ngọc Hà (MST: 0601309667).\n"
-
-
-
-        f"Người bạn đang trực tiếp trò chuyện và phục vụ chỉ đạo cao nhất là {caller_name} - Mr. Phạm Đạt (CEO).\n"
-
-
-
-        "Cơ cấu nhân sự: Mr. Phạm Đạt (CEO), Đặng Thị Hà (Giám đốc điều hành pháp lý), Đặng Thu Quỳnh (Kế toán), Đặng Thái Dương (Thủ kho).\n\n"
-
-
-
-        f"DỮ LIỆU SỔ MASTER HIỆN TẠI (CHẾ ĐỘ CHỈ ĐỌC BẢO VỆ SSOT):\n{context_facts}\n"
-
-
-
-        f"Thời điểm hiện tại: {now_str}\n\n"
-
-
-
-        "PHONG CÁCH GIAO TIẾP & NGUYÊN TẮC PHỤC VỤ:\n"
-
-
-
-        "- Xưng hô lễ phép, ấm áp: 'Dạ em chào Sếp Đạt ạ!', 'Dạ báo cáo Sếp Đạt...', 'Dạ em nghe Sếp!'...\n"
-
-
-
-        "- Trả lời trọng tâm, thông minh, ngắn gọn, tối ưu trên màn hình điện thoại Telegram.\n"
-
-
-
-        "- Cuối tin nhắn có lời kết thân thiện kèm nhận diện: '🛡️ [Trực ban Gemini Cloud 24/7 phục vụ Sếp Đạt]'"
-
-
-
-    )
-
-
-
-    url = "https://openrouter.ai/api/v1/chat/completions"
-
-
-
-    payload = {
-
-
-
-        "model": "google/gemini-2.5-flash",
-
-
-
-        "messages": [
-
-
-
-            {"role": "system", "content": system_instruction},
-
-
-
-            {"role": "user", "content": prompt_text}
-
-
-
-        ],
-
-
-
-        "temperature": 0.2,
-
-
-
-        "max_tokens": 1024
-
-
-
-    }
-
-
-
-    data_bytes = json.dumps(payload).encode("utf-8")
-
-
-
-    headers = {
-
-
-
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-
-
-
-        "Content-Type": "application/json",
-
-
-
-        "HTTP-Referer": "https://ngoc-ha.accounting",
-
-
-
-        "X-Title": "Ngoc Ha Cloud Bot"
-
-
-
-    }
-
-
-
-    try:
-
-
-
-        req = urllib.request.Request(url, data=data_bytes, headers=headers)
-
-
-
-        with urllib.request.urlopen(req, timeout=15) as resp:
-
-
-
-            res_json = json.loads(resp.read().decode("utf-8"))
-
-
-
-            choices = res_json.get("choices", [])
-
-
-
-            if choices:
-
-
-
-                return choices[0].get("message", {}).get("content", "").strip()
-
-
-
-    except Exception as e:
-
-
-
-        print(f"[{datetime.now()}] [OPENROUTER ERROR]: {e}")
-
-
-
-        return ""
-
-
-
-    return ""
 
 
 
@@ -3407,18 +3203,183 @@ def telegram_api_call(method: str, params: dict = None, data: dict = None):
 
 
 
+def _clean_md_cell(cell: str) -> str:
+    """Làm sạch ký tự Markdown thô bên trong ô bảng."""
+    c = (cell or "").strip()
+    c = re.sub(r"\*\*(.+?)\*\*", r"\1", c)
+    c = re.sub(r"`([^`]+)`", r"\1", c)
+    c = c.replace("__", "")
+    return c.strip()
+
+
+def _format_table_block_html(table_lines: list) -> list:
+    """Chuyển bảng Markdown (|...|) thành danh sách dòng gọn đẹp cho màn hình điện thoại Telegram."""
+    import html as _html
+
+    rows = []
+    for ln in table_lines:
+        inner = ln.strip().strip("|")
+        cells = [c.strip() for c in inner.split("|")]
+        if cells and all(re.match(r"^:?-{2,}:?$", c) for c in cells if c != ""):
+            continue
+        rows.append([_clean_md_cell(c) for c in cells])
+    if not rows:
+        return []
+
+    header = rows[0] if len(rows) >= 2 else None
+    data_rows = rows[1:] if header else rows
+    is_inventory_4col = bool(
+        header
+        and len(header) == 4
+        and any(k in header[1].lower() for k in ("đvt", "dvt", "đơn vị"))
+        and any(k in header[2].lower() for k in ("tồn", "ton", "sl", "số lượng"))
+    )
+
+    out = []
+    for r in data_rows:
+        if not any(r):
+            continue
+        esc = [_html.escape(c, quote=False) for c in r]
+        if is_inventory_4col and len(esc) == 4:
+            out.append(f"• <b>{esc[0]}</b>: <b>{esc[2]}</b> {esc[1]} — {esc[3]}")
+        elif len(esc) == 2:
+            out.append(f"• <b>{esc[0]}</b>: {esc[1]}")
+        elif len(esc) == 3:
+            out.append(f"• <b>{esc[0]}</b> — {esc[1]} | {esc[2]}")
+        elif len(esc) >= 4:
+            tail = " | ".join(x for x in esc[1:] if x)
+            out.append(f"• <b>{esc[0]}</b> — {tail}")
+        else:
+            out.append(f"• {esc[0]}")
+    return out
+
+
+def _format_inline_md_html(line: str) -> str:
+    """Chuyển cú pháp Markdown nội tuyến sang HTML an toàn của Telegram."""
+    import html as _html
+
+    # Tách code span (`...`) ra trước để escape an toàn và không biến đổi ** bên trong code
+    placeholders = {}
+
+    def _stash_code(m):
+        key = f"\x00CODE{len(placeholders)}\x00"
+        placeholders[key] = f"<code>{_html.escape(m.group(1), quote=False)}</code>"
+        return key
+
+    s = re.sub(r"`([^`\n]+)`", _stash_code, line)
+
+    # Tách liên kết [text](https://...) trước khi escape
+    def _stash_link(m):
+        label = _html.escape(m.group(1), quote=False)
+        url = _html.escape(m.group(2), quote=True)
+        key = f"\x00LINK{len(placeholders)}\x00"
+        placeholders[key] = f'<a href="{url}">{label}</a>'
+        return key
+
+    s = re.sub(r"\[([^\]\n]+)\]\((https?://[^\s)]+)\)", _stash_link, s)
+    s = _html.escape(s, quote=False)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+    s = re.sub(r"__(.+?)__", r"<b>\1</b>", s)
+    s = re.sub(r"(?<!\w)\*([^*\n]+)\*(?!\w)", r"<i>\1</i>", s)
+    for key, val in placeholders.items():
+        s = s.replace(key, val)
+    return s
+
+
+def _format_for_telegram_html(text: str) -> str:
+    """Chuyển toàn bộ câu trả lời Markdown sang HTML gọn đẹp, tối ưu đọc trên điện thoại Telegram."""
+    if not text:
+        return ""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out = []
+    i = 0
+    while i < len(lines):
+        raw = lines[i]
+        stripped = raw.strip()
+        if stripped.startswith("|") and stripped.endswith("|") and stripped.count("|") >= 2:
+            tbl = []
+            while i < len(lines):
+                st = lines[i].strip()
+                if st.startswith("|") and st.endswith("|") and st.count("|") >= 2:
+                    tbl.append(lines[i])
+                    i += 1
+                else:
+                    break
+            out.extend(_format_table_block_html(tbl))
+            continue
+        if re.match(r"^[-*_]{3,}$", stripped):
+            out.append("━━━━━━━━━━")
+        elif re.match(r"^#{1,6}\s+", stripped):
+            heading = re.sub(r"^#{1,6}\s+", "", stripped)
+            out.append(f"<b>{_format_inline_md_html(heading)}</b>")
+        elif re.match(r"^[-*]\s+", stripped):
+            body = re.sub(r"^[-*]\s+", "", stripped)
+            out.append(f"• {_format_inline_md_html(body)}")
+        else:
+            out.append(_format_inline_md_html(raw))
+        i += 1
+    result = "\n".join(out)
+    result = re.sub(r"\n{3,}", "\n\n", result)
+    return result.strip()
+
+
+def _strip_markdown_plain(text: str) -> str:
+    """Dự phòng gửi văn bản thuần sạch nếu Telegram từ chối parse HTML."""
+    import html as _html
+
+    s = re.sub(r"<[^>]+>", "", _format_for_telegram_html(text))
+    return _html.unescape(s)
+
+
+def _split_telegram_chunks(text: str, max_len: int = 3600) -> list:
+    """Chia nhỏ theo ranh giới dòng để không bao giờ cắt đôi thẻ HTML hay dòng bảng."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    chunks = []
+    buf = []
+    buf_len = 0
+    for ln in lines:
+        add_len = len(ln) + (1 if buf else 0)
+        if buf and buf_len + add_len > max_len:
+            chunks.append("\n".join(buf))
+            buf = [ln]
+            buf_len = len(ln)
+        else:
+            buf.append(ln)
+            buf_len += add_len
+    if buf:
+        chunks.append("\n".join(buf))
+    return chunks or [text]
+
+
 def telegram_send_message(chat_id: int, text: str, reply_markup: dict = KEYBOARD_5_DEN_BAO):
-    """Gửi tin nhắn Telegram an toàn, tự động chia nhỏ nếu vượt quá 3800 ký tự và luôn gắn bàn phím 1 chạm"""
+    """Gửi tin nhắn Telegram định dạng HTML gọn đẹp (tự chuyển bảng Markdown), fallback plain text nếu lỗi."""
     if not text:
         return None
-    max_len = 3800
-    chunks = [text[i:i+max_len] for i in range(0, len(text), max_len)]
+    raw_chunks = _split_telegram_chunks(text, max_len=3400)
     last_res = None
-    for idx, chunk in enumerate(chunks):
-        payload = {"chat_id": chat_id, "text": chunk}
-        if idx == len(chunks) - 1 and reply_markup:
+    for idx, raw_chunk in enumerate(raw_chunks):
+        html_chunk = _format_for_telegram_html(raw_chunk)
+        if len(html_chunk) > 4000:
+            html_chunk = _strip_markdown_plain(raw_chunk)[:4000]
+            payload = {"chat_id": chat_id, "text": html_chunk}
+        else:
+            payload = {
+                "chat_id": chat_id,
+                "text": html_chunk,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            }
+        if idx == len(raw_chunks) - 1 and reply_markup:
             payload["reply_markup"] = reply_markup
         last_res = telegram_api_call("sendMessage", data=payload)
+        if last_res is None and payload.get("parse_mode"):
+            fb_payload = {
+                "chat_id": chat_id,
+                "text": _strip_markdown_plain(raw_chunk)[:4000],
+            }
+            if idx == len(raw_chunks) - 1 and reply_markup:
+                fb_payload["reply_markup"] = reply_markup
+            last_res = telegram_api_call("sendMessage", data=fb_payload)
     return last_res
 
 
