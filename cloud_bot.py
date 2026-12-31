@@ -316,10 +316,11 @@ PC_CHAT_ENDPOINT = f"{PC_NGROK_URL}/api/chat"
 PC_CHAT_START_ENDPOINT = f"{PC_NGROK_URL}/api/chat/start"
 PC_CHAT_JOB_ENDPOINT = f"{PC_NGROK_URL}/api/chat/job"
 PC_PIN_HEADERS = {
-    "x-ngoc-ha-pin": "1408",
     "ngrok-skip-browser-warning": "true",
     "User-Agent": "NgocHa-Cloud-Gateway/2.0"
 }
+if os.environ.get("NGOC_HA_PIN", "").strip():
+    PC_PIN_HEADERS["x-ngoc-ha-pin"] = os.environ.get("NGOC_HA_PIN", "").strip()
 
 
 def _http_json_request(method: str, url: str, payload: dict = None, headers: dict = None, timeout: int = 15) -> tuple:
@@ -385,13 +386,15 @@ def forward_to_pc_antigravity(
     Chuyển tiếp câu hỏi (và ảnh bill nếu có) tới Antigravity PC qua Async Job Gateway (/api/chat/start),
     chống đứt kết nối 75s và giữ trạng thái typing trên Telegram.
     """
-    ANTIGRAVITY_FOOTER = "\n\n🧠 *[Bộ Não Kế toán Trưởng Antigravity PC trực tiếp đối soát]*"
+    ANTIGRAVITY_FOOTER = "\n\n🧠 [Bộ Não Kế toán Trưởng Antigravity PC trực tiếp đối soát]"
     payload = {"message": prompt_text or ""}
     if image_base64:
         payload["image_base64"] = image_base64
         if image_filename:
             payload["image_filename"] = image_filename
     headers = {**PC_PIN_HEADERS, "Content-Type": "application/json"}
+    if not PC_PIN_HEADERS.get("x-ngoc-ha-pin"):
+        print("[WARN] Chưa cấu hình NGOC_HA_PIN — các lệnh qua Funnel sẽ bị chặn 401")
     ceo_chat_key = os.environ.get("NGOC_HA_CEO_CHAT_PIN", "").strip()
     if ceo_chat_key:
         headers["X-CEO-Chat-Key"] = ceo_chat_key
@@ -3305,7 +3308,7 @@ def process_user_query(text: str, chat_id: int = None, caller_name: str = "Sếp
 
 
 
-        return f"{ai_reply}\n\n☁️ *[Trực ban Gemini Cloud 24/7 - PC Offline]*"
+        return f"{ai_reply}\n\n☁️ [Trực ban Gemini Cloud 24/7 - PC Offline]"
 
 
 
